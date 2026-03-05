@@ -162,25 +162,37 @@ const PDFEditorPage = () => {
 
         try {
             const textContent = await page.getTextContent();
+            // styles map: { [fontName]: { fontFamily: 'sans-serif'|'serif'|..., ascent, descent, vertical } }
+            const styles = textContent.styles || {};
             const frag = document.createDocumentFragment();
 
             textContent.items.forEach((item) => {
-                // item.str  — the text string
-                // item.transform  — a 6-element matrix [a,b,c,d,e,f] in PDF space
-                // item.width  — width in PDF units
-                // item.height — height in PDF units
                 if (!item.str) return;
 
+                // ── Resolve real CSS font properties from the pdfjs styles map ──
+                // item.fontName is an internal PDF key like "BCDEEE+ArialMT"
+                // styles[item.fontName].fontFamily is the CSS font-family pdfjs resolved
+                const styleInfo = styles[item.fontName] || {};
+                const rawName = item.fontName || '';
+                // Strip the 6-char UPPERCASE subset prefix (e.g. "ABCDEF+")
+                const cleanName = rawName.replace(/^[A-Z]{6}\+/, '');
+
+                // fontFamily from styles map is most reliable (pdfjs resolves it)
+                // Fall back to cleaned raw name, then generic fallback
+                const cssFontFamily = styleInfo.fontFamily
+                    ? styleInfo.fontFamily   // e.g. 'sans-serif', 'serif', or the actual family
+                    : (cleanName || 'sans-serif');
+
+                // Extract bold/italic from the raw PDF font name
+                const lowerRaw = rawName.toLowerCase();
+                const fontWeight = (lowerRaw.includes('bold') || lowerRaw.includes('heavy') || lowerRaw.includes('black')) ? 'bold' : 'normal';
+                const fontStyle = (lowerRaw.includes('italic') || lowerRaw.includes('oblique')) ? 'italic' : 'normal';
+
                 // Map PDF transform → viewport pixels
-                // pdfjsLib.Util.transform applies vp.transform onto item.transform
                 const tx = pdfjsLib.Util.transform(vp.transform, item.transform);
 
-                // tx = [a, b, c, d, e, f]
-                // The bottom-left corner of the text item in viewport px is (tx[4], tx[5])
-                // Font size comes from the a/d components of the matrix
                 const fontHeight = Math.hypot(tx[2], tx[3]);
                 const fontWidth = Math.hypot(tx[0], tx[1]);
-                // Angle of rotation (in degrees)
                 const angle = Math.atan2(tx[1], tx[0]) * (180 / Math.PI);
 
                 const span = document.createElement('span');
@@ -188,25 +200,24 @@ const PDFEditorPage = () => {
                 span.textContent = item.str;
                 span.dataset.originalText = item.str;
 
-                // Width of the item in viewport px
-                const itemW = item.width * vp.scale;
                 const itemH = fontHeight;
 
-                // scaleX to squish/stretch the text to match PDF width
-                const scaleX = (itemW > 0 && fontWidth > 0)
-                    ? item.width * vp.scale / (item.str.length * fontWidth * 0.55 || 1)
-                    : 1;
+                // Build apply transform: angle rotation for rotated PDFs
+                const transformVal = angle !== 0 ? `rotate(${angle}deg)` : '';
 
+                // All font properties stored inline so .span-edited can inherit them correctly
                 span.style.cssText = [
                     `position:absolute`,
                     `left:${tx[4]}px`,
-                    // PDF origin is bottom-left; viewport origin is top-left
                     `top:${tx[5] - itemH}px`,
                     `font-size:${itemH}px`,
-                    `font-family:${item.fontName || 'sans-serif'}`,
+                    `font-family:${cssFontFamily}`,
+                    `font-weight:${fontWeight}`,
+                    `font-style:${fontStyle}`,
+                    `line-height:1`,
                     `white-space:pre`,
                     `transform-origin:0% 0%`,
-                    `transform:${angle !== 0 ? `rotate(${angle}deg)` : ''}`,
+                    `transform:${transformVal}`,
                     `color:transparent`,
                     `cursor:default`,
                     `user-select:none`,
@@ -391,6 +402,9 @@ const PDFEditorPage = () => {
         e.preventDefault();
         const span = target;
 
+        // Read the span's computed font properties so the input looks identical to PDF
+        const spanStyle = window.getComputedStyle(span);
+
         // Position input over the span, relative to the canvas-container
         const containerEl = textLayerContainerRef.current.parentElement;
         const containerRect = containerEl.getBoundingClientRect();
@@ -401,7 +415,16 @@ const PDFEditorPage = () => {
         const w = spanRect.width;
         const h = spanRect.height;
 
-        setEditInputInfo({ left, top, width: Math.max(w, 80), height: h, span });
+        setEditInputInfo({
+            left, top,
+            width: Math.max(w, 80),
+            height: h,
+            span,
+            fontFamily: spanStyle.fontFamily,
+            fontSize: spanStyle.fontSize,
+            fontWeight: spanStyle.fontWeight,
+            fontStyle: spanStyle.fontStyle,
+        });
         setEditingValue(span.textContent);
         setTimeout(() => editInputRef.current?.focus(), 30);
     }, [activeTool]);
@@ -635,7 +658,7 @@ const PDFEditorPage = () => {
                                     />
                                 )}
 
-                                {/* Layer 4: Inline edit <input> — positioned in canvas-container CSS pixels */}
+                                {/* Layer 4: Inline edit <input> — font matches the clicked PDF span */}
                                 {editInputInfo && (
                                     <div style={{ position: 'absolute', left: editInputInfo.left, top: editInputInfo.top, zIndex: 200 }}>
                                         <input
@@ -651,8 +674,14 @@ const PDFEditorPage = () => {
                                             onBlur={commitSpanEdit}
                                             style={{
                                                 width: editInputInfo.width + 60,
-                                                height: editInputInfo.height + 4,
-                                                fontSize: editInputInfo.height * 0.82,
+                                                height: editInputInfo.height + 6,
+                                                // Match the PDF span's exact font so typing feels in-place
+                                                fontSize: editInputInfo.fontSize || `${editInputInfo.height * 0.85}px`,
+                                                fontFamily: editInputInfo.fontFamily || 'sans-serif',
+                                                fontWeight: editInputInfo.fontWeight || 'normal',
+                                                fontStyle: editInputInfo.fontStyle || 'normal',
+                                                lineHeight: 1,
+                                                padding: '0 3px',
                                             }}
                                         />
                                     </div>

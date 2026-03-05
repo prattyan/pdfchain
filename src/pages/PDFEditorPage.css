@@ -388,15 +388,16 @@
     outline: 1.5px solid rgba(99, 102, 241, 0.65);
 }
 
-/* Edited span: show the new text over the PDF with a white background strip */
+/* Edited span: reveal the text with a white background strip.
+   IMPORTANT: Do NOT set font-family/weight/style/size here — those are
+   already correct as inline styles from buildTextLayer and must not be overridden. */
 .custom-text-layer .custom-text-span.span-edited {
     color: #111 !important;
-    background: white !important;
+    background: rgba(255, 255, 255, 0.95) !important;
+    border-bottom: 2px solid rgba(6, 182, 212, 0.8);
     outline: none !important;
-    border-bottom: 2px solid rgba(6, 182, 212, 0.7);
     z-index: 10;
-    border-radius: 1px;
-    padding: 0 1px;
+    padding: 0;
     cursor: default !important;
 }
 
