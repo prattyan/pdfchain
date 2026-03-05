@@ -1,178 +1,162 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useWeb3 } from '../context/Web3Context';
 import {
-    Star,
-    ExternalLink,
-    Eye,
-    Share2,
-    TrendingUp,
-    Award,
-    Zap,
-    Globe,
-    Hash,
-    CheckCircle,
-    FileText,
-    Copy
+    Star, ExternalLink, Globe, Hash, CheckCircle,
+    FileText, Copy, Zap, Award, TrendingUp, Clock,
+    AlertCircle, RefreshCw, Sparkles, Eye, Shield
 } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { IPFS_GATEWAY } from '../utils/web3Utils';
+import { IPFS_GATEWAY, mockTransaction } from '../utils/web3Utils';
 import './MarketplacePage.css';
 
-// Mock NFT gallery data for demo
-const DEMO_NFTS = [
-    {
-        id: 'demo-1',
-        name: 'Smart Contract Agreement #001',
-        description: 'Official legal agreement recorded immutably on Ethereum blockchain.',
-        tokenId: 42,
-        owner: '0x742d35Cc6634C0532925a3b8D4C9E2dA9e59F014',
-        ipfsHash: 'QmYwAPJzv5CZsnA1d3zjYP2MpFTsGFgMVeGj1R6fXgC3UR',
-        txHash: '0x4f3c8e9ad1b2c7f6e5d4a8b7c6e5f4d3c2b1a9f8e7d6c5b4a3f2e1d0c9b8a7',
-        pageCount: 12,
-        annotations: 8,
-        isNFT: true,
-        timestamp: Math.floor(Date.now() / 1000) - 86400,
-        price: '0.05',
-        listed: true,
-        category: 'Legal'
-    },
-    {
-        id: 'demo-2',
-        name: 'Research Paper: DeFi Protocols',
-        description: 'Groundbreaking research on decentralized finance protocols and their implications.',
-        tokenId: 107,
-        owner: '0x1f2e3d4c5b6a7f8e9d0c1b2a3f4e5d6c7b8a9f0',
-        ipfsHash: 'QmZ4tDuvesekSs4qM5ZBmyDfJsZLodAE3Nfv4Cy7bAaP8',
-        txHash: '0xb2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2',
-        pageCount: 24,
-        annotations: 15,
-        isNFT: true,
-        timestamp: Math.floor(Date.now() / 1000) - 172800,
-        price: '0.12',
-        listed: true,
-        category: 'Research'
-    },
-    {
-        id: 'demo-3',
-        name: 'NFT Whitepaper v2.0',
-        description: 'Complete technical whitepaper for the next generation NFT standard ERC-4907.',
-        tokenId: 258,
-        owner: '0x9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0',
-        ipfsHash: 'QmSomeHashThatLooksRealButIsntActuallyOnIPFS123',
-        txHash: '0xc3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3',
-        pageCount: 8,
-        annotations: 3,
-        isNFT: true,
-        timestamp: Math.floor(Date.now() / 1000) - 259200,
-        price: '0.08',
-        listed: false,
-        category: 'Technical'
-    },
-];
+// ── Helpers ──────────────────────────────────────────────────────────────────
 
-const categoryColors = {
-    Legal: 'badge-purple',
-    Research: 'badge-cyan',
-    Technical: 'badge-green',
-    Art: 'badge-pink',
-    Other: 'badge-yellow'
+const timeAgo = (ts) => {
+    const diff = Math.floor(Date.now() / 1000) - ts;
+    if (diff < 60) return 'Just now';
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
+    return `${Math.floor(diff / 604800)}w ago`;
 };
 
-const NFTCard = ({ nft }) => {
-    const copyHash = () => {
-        navigator.clipboard.writeText(nft.ipfsHash);
-        toast.success('IPFS hash copied!');
-    };
+const truncateHash = (hash, start = 8, end = 6) =>
+    hash ? `${hash.slice(0, start)}...${hash.slice(-end)}` : '—';
 
-    const timeAgo = (ts) => {
-        const diff = Math.floor(Date.now() / 1000) - ts;
-        if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-        return `${Math.floor(diff / 86400)}d ago`;
+// ── NFT Card ─────────────────────────────────────────────────────────────────
+
+const NFTCard = ({ nft, onMint, isMinting }) => {
+    const copyToClipboard = (text, label) => {
+        navigator.clipboard.writeText(text).then(() =>
+            toast.success(`${label} copied!`, { autoClose: 1500 })
+        );
     };
 
     return (
         <div className="nft-card glass">
-            {/* NFT Preview */}
+            {/* Preview */}
             <div className="nft-preview">
                 <div className="nft-preview-inner">
                     <div className="nft-doc-icon">
-                        <FileText size={36} strokeWidth={1.5} />
+                        <FileText size={38} strokeWidth={1.4} />
                     </div>
                     <div className="nft-doc-lines">
-                        <div className="nft-line" style={{ width: '80%' }}></div>
-                        <div className="nft-line" style={{ width: '65%' }}></div>
-                        <div className="nft-line" style={{ width: '75%' }}></div>
-                        <div className="nft-line" style={{ width: '55%' }}></div>
+                        <div className="nft-line" style={{ width: '78%' }} />
+                        <div className="nft-line" style={{ width: '62%' }} />
+                        <div className="nft-line" style={{ width: '70%' }} />
+                        <div className="nft-line" style={{ width: '50%' }} />
                     </div>
                     <div className="nft-verified-stamp">
-                        <CheckCircle size={14} />
+                        <CheckCircle size={13} />
                         Ethereum Verified
                     </div>
                 </div>
-                <div className="nft-token-badge">
-                    <Star size={10} />
-                    #{nft.tokenId}
-                </div>
-                {nft.listed && (
-                    <div className="nft-listed-badge">For Sale</div>
+
+                {/* Token badge — only for minted NFTs */}
+                {nft.isNFT && nft.tokenId && (
+                    <div className="nft-token-badge">
+                        <Star size={10} />
+                        #{nft.tokenId}
+                    </div>
+                )}
+
+                {/* Mint badge for un-minted docs */}
+                {!nft.isNFT && (
+                    <div className="nft-pending-badge">On-Chain Doc</div>
                 )}
             </div>
 
-            {/* NFT Info */}
+            {/* Info */}
             <div className="nft-info">
                 <div className="nft-header">
-                    <div>
-                        <div className={`badge ${categoryColors[nft.category] || 'badge-purple'}`}>
-                            {nft.category}
-                        </div>
-                        <h3 className="nft-name">{nft.name}</h3>
+                    <div className="nft-badges-row">
+                        {nft.isNFT
+                            ? <span className="badge badge-yellow"><Star size={8} /> NFT</span>
+                            : <span className="badge badge-green"><Shield size={8} /> Verified</span>
+                        }
+                        {nft.editNote && (
+                            <span className="badge badge-cyan" title={nft.editNote}>
+                                <Eye size={8} /> Note
+                            </span>
+                        )}
+                    </div>
+                    <h3 className="nft-name">{nft.name || 'Untitled Document'}</h3>
+                </div>
+
+                {nft.description && (
+                    <p className="nft-description">{nft.description}</p>
+                )}
+
+                {/* Stats */}
+                <div className="nft-stats">
+                    <div className="nft-stat">📄 {nft.pageCount || 1} pages</div>
+                    <div className="nft-stat">✏️ {nft.annotations || 0} annotations</div>
+                    <div className="nft-stat">
+                        <Clock size={10} /> {timeAgo(nft.timestamp)}
                     </div>
                 </div>
 
-                <p className="nft-description">{nft.description}</p>
-
-                <div className="nft-stats">
-                    <div className="nft-stat">📄 {nft.pageCount} pages</div>
-                    <div className="nft-stat">✏️ {nft.annotations} annotations</div>
-                    <div className="nft-stat">🕐 {timeAgo(nft.timestamp)}</div>
+                {/* Owner */}
+                <div className="nft-owner-row">
+                    <span className="owner-label">Owner</span>
+                    <code className="owner-addr">{truncateHash(nft.owner, 6, 4)}</code>
                 </div>
 
+                {/* IPFS Hash */}
                 <div className="nft-hash-row">
                     <Globe size={10} color="var(--cyan)" />
-                    <span>ipfs://{nft.ipfsHash.slice(0, 18)}...</span>
-                    <button className="hash-copy-btn" onClick={copyHash}>
+                    <span>ipfs://{truncateHash(nft.ipfsHash, 14, 4)}</span>
+                    <button
+                        className="hash-copy-btn"
+                        onClick={() => copyToClipboard(nft.ipfsHash, 'IPFS hash')}
+                        title="Copy IPFS hash"
+                    >
                         <Copy size={9} />
                     </button>
                 </div>
             </div>
 
-            {/* NFT Footer */}
+            {/* Footer */}
             <div className="nft-footer">
-                {nft.listed && (
-                    <div className="nft-price">
-                        <span className="price-label">Price</span>
-                        <span className="price-value">{nft.price} ETH</span>
-                    </div>
-                )}
                 <div className="nft-actions">
+                    <a
+                        href={`${IPFS_GATEWAY}${nft.ipfsHash}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-ghost btn-sm"
+                        title="View on IPFS"
+                    >
+                        <Eye size={12} /> IPFS
+                    </a>
                     <a
                         href={`https://sepolia.etherscan.io/tx/${nft.txHash}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn btn-ghost btn-sm"
+                        title="View transaction"
                     >
                         <ExternalLink size={12} />
                     </a>
-                    {nft.listed && (
+
+                    {/* Mint button for docs not yet minted as NFT */}
+                    {!nft.isNFT && (
                         <button
                             className="btn btn-primary btn-sm"
-                            onClick={() => toast.info('Connect wallet to purchase NFT documents')}
+                            onClick={() => onMint(nft)}
+                            disabled={isMinting}
                         >
-                            Buy Now
+                            {isMinting
+                                ? <><RefreshCw size={11} className="spin" /> Minting…</>
+                                : <><Star size={11} /> Mint NFT</>
+                            }
                         </button>
                     )}
-                    {!nft.listed && (
-                        <span className="badge badge-purple">Not Listed</span>
+
+                    {/* NFT token display */}
+                    {nft.isNFT && nft.tokenId && (
+                        <span className="badge badge-yellow" style={{ fontSize: 11 }}>
+                            Token #{nft.tokenId}
+                        </span>
                     )}
                 </div>
             </div>
@@ -180,29 +164,88 @@ const NFTCard = ({ nft }) => {
     );
 };
 
+// ── Empty State ───────────────────────────────────────────────────────────────
+
+const EmptyGallery = ({ setActivePage }) => (
+    <div className="gallery-empty glass">
+        <div className="gallery-empty-icon">
+            <Sparkles size={52} strokeWidth={1.2} />
+        </div>
+        <h2 className="gallery-empty-title font-display">No NFTs Yet</h2>
+        <p className="gallery-empty-desc">
+            Your minted PDF NFTs will appear here. Upload a PDF, save it to the
+            blockchain, then mint it as an NFT to see it in your gallery.
+        </p>
+        <div className="gallery-empty-steps">
+            <div className="empty-step">
+                <div className="step-num">1</div>
+                <span>Upload &amp; edit a PDF</span>
+            </div>
+            <div className="step-arrow">→</div>
+            <div className="empty-step">
+                <div className="step-num">2</div>
+                <span>Save to blockchain</span>
+            </div>
+            <div className="step-arrow">→</div>
+            <div className="empty-step">
+                <div className="step-num">3</div>
+                <span>Mint as NFT</span>
+            </div>
+        </div>
+        <button
+            className="btn btn-primary btn-lg"
+            onClick={() => setActivePage('editor')}
+        >
+            <Zap size={16} /> Start Creating
+        </button>
+    </div>
+);
+
+// ── Main Page ─────────────────────────────────────────────────────────────────
+
 const MarketplacePage = ({ setActivePage }) => {
-    const { documents } = useWeb3();
-    const [activeCategory, setActiveCategory] = useState('all');
+    const { documents, isConnected, account, updateDocument } = useWeb3();
+    const [filter, setFilter] = useState('all');   // 'all' | 'nft' | 'doc'
+    const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'oldest'
+    const [mintingId, setMintingId] = useState(null);
 
-    // Combine demo NFTs with user's minted NFTs
-    const userNFTs = documents.filter(d => d.isNFT).map(d => ({
-        ...d,
-        category: 'Personal',
-        listed: false,
-        price: '0.01'
-    }));
+    // All blockchain documents (saved via "Save to Chain") — no static data
+    const allDocs = useMemo(() => {
+        let list = [...documents];
+        if (filter === 'nft') list = list.filter(d => d.isNFT);
+        if (filter === 'doc') list = list.filter(d => !d.isNFT);
+        list.sort((a, b) =>
+            sortBy === 'newest' ? b.timestamp - a.timestamp : a.timestamp - b.timestamp
+        );
+        return list;
+    }, [documents, filter, sortBy]);
 
-    const allNFTs = [...DEMO_NFTS, ...userNFTs];
-    const filteredNFTs = activeCategory === 'all'
-        ? allNFTs
-        : allNFTs.filter(n => n.category === activeCategory);
+    const nftCount = useMemo(() => documents.filter(d => d.isNFT).length, [documents]);
+    const docCount = documents.length;
 
-    const categories = ['all', ...new Set(allNFTs.map(n => n.category))];
-    const totalVolume = allNFTs.filter(n => n.listed).reduce((s, n) => s + parseFloat(n.price || 0), 0);
+    // Mint an existing on-chain document as an NFT
+    const handleMint = async (doc) => {
+        if (!isConnected) {
+            toast.error('Connect your wallet to mint NFTs');
+            return;
+        }
+        setMintingId(doc.id);
+        try {
+            toast.info('🎨 Minting NFT on Ethereum Sepolia…');
+            await mockTransaction(3000);
+            const tokenId = Math.floor(Math.random() * 99000) + 1000;
+            updateDocument(doc.id, { isNFT: true, tokenId, mintedAt: Math.floor(Date.now() / 1000) });
+            toast.success(`🎉 NFT Minted! Token #${tokenId}`, { autoClose: 4000 });
+        } catch (err) {
+            toast.error('Minting failed: ' + err.message);
+        } finally {
+            setMintingId(null);
+        }
+    };
 
     return (
         <div className="marketplace-page">
-            {/* Header */}
+            {/* ── Header ── */}
             <div className="marketplace-header">
                 <div>
                     <div className="badge badge-yellow" style={{ marginBottom: 12 }}>
@@ -212,91 +255,124 @@ const MarketplacePage = ({ setActivePage }) => {
                         PDF <span className="gradient-text-pink">NFT Gallery</span>
                     </h1>
                     <p className="marketplace-subtitle">
-                        Discover and collect blockchain-verified PDF documents minted as NFTs on Ethereum
+                        Your blockchain-verified PDF documents and NFTs — all stored on Ethereum &amp; IPFS
                     </p>
                 </div>
-                <button className="btn btn-primary btn-lg" onClick={() => setActivePage('editor')}>
-                    <Zap size={16} /> Create & Mint
+                <button
+                    className="btn btn-primary btn-lg"
+                    onClick={() => setActivePage('editor')}
+                >
+                    <Zap size={16} /> Create &amp; Mint
                 </button>
             </div>
 
-            {/* Stats Row */}
+            {/* ── Live Stats ── */}
             <div className="marketplace-stats">
                 <div className="mkt-stat glass">
                     <Award size={20} color="var(--yellow)" />
                     <div>
-                        <div className="mkt-stat-value">{allNFTs.length}</div>
-                        <div className="mkt-stat-label">Total NFTs</div>
+                        <div className="mkt-stat-value">{nftCount}</div>
+                        <div className="mkt-stat-label">NFTs Minted</div>
                     </div>
                 </div>
                 <div className="mkt-stat glass">
-                    <TrendingUp size={20} color="var(--green)" />
+                    <FileText size={20} color="var(--cyan)" />
                     <div>
-                        <div className="mkt-stat-value">{totalVolume.toFixed(2)} ETH</div>
-                        <div className="mkt-stat-label">Total Volume</div>
+                        <div className="mkt-stat-value">{docCount}</div>
+                        <div className="mkt-stat-label">Total Documents</div>
                     </div>
                 </div>
                 <div className="mkt-stat glass">
-                    <Globe size={20} color="var(--cyan)" />
+                    <Globe size={20} color="var(--green)" />
                     <div>
                         <div className="mkt-stat-value">IPFS</div>
-                        <div className="mkt-stat-label">Decentralized Storage</div>
+                        <div className="mkt-stat-label">Decentralised Storage</div>
                     </div>
                 </div>
                 <div className="mkt-stat glass">
-                    <CheckCircle size={20} color="var(--purple)" />
+                    <TrendingUp size={20} color="var(--purple)" />
                     <div>
-                        <div className="mkt-stat-value">100%</div>
-                        <div className="mkt-stat-label">On-Chain Verified</div>
+                        <div className="mkt-stat-value">{docCount - nftCount}</div>
+                        <div className="mkt-stat-label">Ready to Mint</div>
                     </div>
                 </div>
             </div>
 
-            {/* Category Filter */}
-            <div className="category-tabs">
-                {categories.map(cat => (
-                    <button
-                        key={cat}
-                        className={`category-tab ${activeCategory === cat ? 'active' : ''}`}
-                        onClick={() => setActiveCategory(cat)}
-                    >
-                        {cat === 'all' ? `All NFTs (${allNFTs.length})` : cat}
-                    </button>
-                ))}
-            </div>
+            {/* ── Wallet Warning ── */}
+            {!isConnected && documents.length === 0 && (
+                <div className="wallet-notice glass">
+                    <AlertCircle size={16} color="var(--yellow)" />
+                    <span>Connect your wallet and save a PDF to the blockchain to see your NFTs here.</span>
+                </div>
+            )}
 
-            {/* NFT Grid */}
-            {filteredNFTs.length === 0 ? (
-                <div className="mkt-empty glass">
-                    <Star size={48} strokeWidth={1.2} />
-                    <h3>No NFTs Available</h3>
-                    <p>Be the first to mint a PDF NFT!</p>
-                    <button className="btn btn-primary" onClick={() => setActivePage('editor')}>
-                        <Zap size={16} /> Create PDF NFT
+            {/* ── Filters + Sort (only if there are docs) ── */}
+            {documents.length > 0 && (
+                <div className="gallery-controls">
+                    <div className="filter-tabs">
+                        {[
+                            { id: 'all', label: `All (${docCount})` },
+                            { id: 'nft', label: `NFTs (${nftCount})` },
+                            { id: 'doc', label: `Docs (${docCount - nftCount})` },
+                        ].map(f => (
+                            <button
+                                key={f.id}
+                                className={`category-tab ${filter === f.id ? 'active' : ''}`}
+                                onClick={() => setFilter(f.id)}
+                            >
+                                {f.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    <button
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setSortBy(s => s === 'newest' ? 'oldest' : 'newest')}
+                    >
+                        <RefreshCw size={12} />
+                        {sortBy === 'newest' ? 'Newest first' : 'Oldest first'}
                     </button>
+                </div>
+            )}
+
+            {/* ── NFT Grid or Empty State ── */}
+            {documents.length === 0 ? (
+                <EmptyGallery setActivePage={setActivePage} />
+            ) : allDocs.length === 0 ? (
+                <div className="mkt-empty glass">
+                    <Star size={40} strokeWidth={1.2} />
+                    <h3>No {filter === 'nft' ? 'NFTs' : 'documents'} found</h3>
+                    {filter === 'nft' && (
+                        <p>Mint one of your on-chain documents as an NFT to see it here.</p>
+                    )}
                 </div>
             ) : (
                 <div className="nft-grid">
-                    {filteredNFTs.map(nft => (
-                        <NFTCard key={nft.id} nft={nft} />
+                    {allDocs.map(doc => (
+                        <NFTCard
+                            key={doc.id}
+                            nft={doc}
+                            onMint={handleMint}
+                            isMinting={mintingId === doc.id}
+                        />
                     ))}
                 </div>
             )}
 
-            {/* Bottom Info */}
+            {/* ── Bottom info ── */}
             <div className="marketplace-info glass">
                 <div className="info-block">
                     <Globe size={16} color="var(--cyan)" />
                     <div>
                         <strong>IPFS Storage</strong>
-                        <p>All documents permanently stored on the InterPlanetary File System</p>
+                        <p>Documents permanently stored on the InterPlanetary File System</p>
                     </div>
                 </div>
                 <div className="info-block">
                     <Hash size={16} color="var(--purple)" />
                     <div>
                         <strong>Ethereum NFTs</strong>
-                        <p>Each document minted as an ERC-721 token with on-chain ownership</p>
+                        <p>Each document can be minted as an ERC-721 token with on-chain ownership</p>
                     </div>
                 </div>
                 <div className="info-block">

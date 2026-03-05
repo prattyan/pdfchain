@@ -370,3 +370,196 @@
     color: var(--text-secondary);
     line-height: 1.5;
 }
+
+/* ── New dynamic gallery additions ─────────────────────────────────────── */
+
+/* Gallery filter + sort row */
+.gallery-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+/* Pending (non-NFT on-chain doc) badge in card preview */
+.nft-pending-badge {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(99, 102, 241, 0.85);
+    color: white;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: var(--radius-full);
+    letter-spacing: 0.03em;
+}
+
+/* Badge row inside nft-info */
+.nft-badges-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+/* Owner row */
+.nft-owner-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.owner-label {
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+}
+
+.owner-addr {
+    font-family: monospace;
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+/* Wallet / info notice banner */
+.wallet-notice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 20px;
+    border-radius: var(--radius-lg);
+    font-size: 13px;
+    color: var(--text-secondary);
+    border-color: rgba(245, 158, 11, 0.2);
+}
+
+/* ── Full Empty Gallery State ─────────────────────────────────────────── */
+
+.gallery-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 20px;
+    padding: 72px 40px;
+    border-radius: var(--radius-xl);
+    border-color: rgba(99, 102, 241, 0.15);
+}
+
+.gallery-empty-icon {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(236, 72, 153, 0.10));
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--purple-light);
+}
+
+.gallery-empty-title {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    color: var(--text-primary);
+}
+
+.gallery-empty-desc {
+    font-size: 15px;
+    color: var(--text-secondary);
+    max-width: 460px;
+    line-height: 1.7;
+}
+
+/* Step-by-step guide */
+.gallery-empty-steps {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 8px 0 4px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.empty-step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(99, 102, 241, 0.08);
+    border: 1px solid rgba(99, 102, 241, 0.18);
+    border-radius: var(--radius-lg);
+    padding: 10px 16px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.step-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--gradient-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 800;
+    color: white;
+    flex-shrink: 0;
+}
+
+.step-arrow {
+    color: var(--text-muted);
+    font-size: 16px;
+    font-weight: 300;
+}
+
+/* nft-footer full-width actions */
+.nft-footer .nft-actions {
+    width: 100%;
+    justify-content: flex-end;
+}
+
+/* Spinning icon for minting loader */
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.spin {
+    animation: spin 0.9s linear infinite;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .marketplace-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .marketplace-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .marketplace-info {
+        grid-template-columns: 1fr;
+    }
+
+    .gallery-empty-steps {
+        flex-direction: column;
+    }
+
+    .step-arrow {
+        transform: rotate(90deg);
+    }
+}

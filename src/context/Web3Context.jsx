@@ -14,6 +14,25 @@ import { toast } from 'react-toastify';
 
 const Web3Context = createContext(null);
 
+const STORAGE_KEY = 'pdfchain_documents';
+
+// Load persisted documents from localStorage
+const loadDocuments = () => {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+    } catch {
+        return [];
+    }
+};
+
+// Save documents to localStorage
+const saveDocuments = (docs) => {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(docs));
+    } catch { /* quota exceeded, ignore */ }
+};
+
 export const useWeb3 = () => {
     const ctx = useContext(Web3Context);
     if (!ctx) throw new Error('useWeb3 must be inside Web3Provider');
@@ -28,9 +47,14 @@ export const Web3Provider = ({ children }) => {
     const [isConnected, setIsConnected] = useState(false);
     const [contract, setContract] = useState(null);
     const [provider, setProvider] = useState(null);
-    const [documents, setDocuments] = useState([]);
-    const [totalDocs, setTotalDocs] = useState(0);
+    const [documents, setDocuments] = useState(loadDocuments);
+    const [totalDocs, setTotalDocs] = useState(() => loadDocuments().length);
     const [networkName, setNetworkName] = useState('');
+
+    // Persist documents whenever they change
+    useEffect(() => {
+        saveDocuments(documents);
+    }, [documents]);
 
     const initProvider = useCallback(async () => {
         if (!isMetaMaskInstalled()) return;
@@ -70,9 +94,7 @@ export const Web3Provider = ({ children }) => {
             setIsConnected(true);
             await loadAccountData(addr);
             await initProvider();
-            toast.success(`Connected: ${formatAddress(addr)}`, {
-                icon: '🦊'
-            });
+            toast.success(`Connected: ${formatAddress(addr)}`, { icon: '🦊' });
         } catch (err) {
             toast.error(err.message || 'Failed to connect wallet');
         } finally {
@@ -86,7 +108,6 @@ export const Web3Provider = ({ children }) => {
         setIsConnected(false);
         setChainId(null);
         setContract(null);
-        setDocuments([]);
         toast.info('Wallet disconnected');
     }, []);
 
@@ -131,14 +152,41 @@ export const Web3Provider = ({ children }) => {
         };
     }, [disconnect, loadAccountData]);
 
-    // Document management (with local state as demo)
+    // Add a new document (persisted to localStorage)
     const addDocument = useCallback((doc) => {
-        setDocuments(prev => [doc, ...prev]);
+        const newDoc = { ...doc, id: doc.id || (Date.now() + Math.random()) };
+        setDocuments(prev => {
+            const updated = [newDoc, ...prev];
+            saveDocuments(updated);
+            return updated;
+        });
         setTotalDocs(prev => prev + 1);
     }, []);
 
+    // Update an existing document (persisted to localStorage)
     const updateDocument = useCallback((id, updates) => {
-        setDocuments(prev => prev.map(d => d.id === id ? { ...d, ...updates } : d));
+        setDocuments(prev => {
+            const updated = prev.map(d => d.id === id ? { ...d, ...updates } : d);
+            saveDocuments(updated);
+            return updated;
+        });
+    }, []);
+
+    // Remove a document
+    const removeDocument = useCallback((id) => {
+        setDocuments(prev => {
+            const updated = prev.filter(d => d.id !== id);
+            saveDocuments(updated);
+            return updated;
+        });
+        setTotalDocs(prev => Math.max(0, prev - 1));
+    }, []);
+
+    // Clear all documents
+    const clearDocuments = useCallback(() => {
+        setDocuments([]);
+        setTotalDocs(0);
+        saveDocuments([]);
     }, []);
 
     const isCorrectNetwork = chainId === TARGET_NETWORK.chainId;
@@ -161,6 +209,8 @@ export const Web3Provider = ({ children }) => {
             switchNetwork,
             addDocument,
             updateDocument,
+            removeDocument,
+            clearDocuments,
             formatAddress: (addr) => formatAddress(addr || account),
         }}>
             {children}
